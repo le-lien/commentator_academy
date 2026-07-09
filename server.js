@@ -6,14 +6,20 @@ const multer = require('multer');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+const WEBSITES_DIR = path.join(__dirname, 'websites');
+const COMMENTATOR_SITE_DIR = path.join(WEBSITES_DIR, '2026-02-commentator-academy');
+const READER_SITE_DIR = path.join(WEBSITES_DIR, '2026-07-football-readers');
 const DATA_DIR = path.join(__dirname, 'data');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
-const COMMENTARY_DIR = path.join(__dirname, 'commentary');
+const COMMENTARY_DIR = path.join(READER_SITE_DIR, 'commentary');
 const READER_UPLOADS_DIR = path.join(UPLOADS_DIR, 'reader-recordings');
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
-app.use(express.static(__dirname));
+app.use(express.static(COMMENTATOR_SITE_DIR));
+app.use(express.static(READER_SITE_DIR));
+app.use('/websites', express.static(WEBSITES_DIR));
+app.use('/commentary', express.static(COMMENTARY_DIR));
 app.use('/uploads', express.static(UPLOADS_DIR));
 
 if (!fs.existsSync(DATA_DIR)) {
