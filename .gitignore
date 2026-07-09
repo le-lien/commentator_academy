@@ -1,4 +1,7 @@
 node_modules/
 data/recordings.json
+data/reader-recordings.json
+data/summaries.json
 data/urls.json
+uploads/
 My_Commentary_2.wav

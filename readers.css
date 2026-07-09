@@ -1,0 +1,274 @@
+:root {
+  --ink: #17202a;
+  --muted: #667085;
+  --line: #d7dde5;
+  --paper: #fff;
+  --soft: #f4f7fb;
+  --accent: #1f7a4d;
+  --accent-dark: #155c39;
+  --danger: #b42318;
+  --shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: #e8edf3;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.reader-app {
+  display: grid;
+  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.match-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow: auto;
+  padding: 22px 16px;
+  background: #0f2f24;
+  color: #fff;
+}
+
+.sidebar-heading {
+  padding: 4px 4px 18px;
+}
+
+.eyebrow {
+  color: inherit;
+  opacity: 0.68;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sidebar-heading h1,
+.reader-toolbar h2 {
+  margin: 4px 0 0;
+  line-height: 1.15;
+}
+
+.sidebar-heading h1 {
+  font-size: 24px;
+}
+
+.match-list {
+  display: grid;
+  gap: 8px;
+}
+
+.match-button {
+  width: 100%;
+  display: block;
+  align-items: center;
+  padding: 11px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  text-align: left;
+}
+
+.match-button:hover,
+.match-button.active {
+  background: #fff;
+  color: #10261e;
+}
+
+.match-title {
+  font-weight: 800;
+}
+
+.reader-main {
+  min-width: 0;
+  padding: 18px;
+}
+
+.reader-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  align-items: center;
+}
+
+.reader-toolbar .eyebrow {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.reader-toolbar h2 {
+  font-size: 23px;
+}
+
+.open-print-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--accent);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.open-print-link:hover {
+  background: var(--accent-dark);
+}
+
+.reader-frame-wrap {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.reader-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+#reader-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 124px);
+  border: 0;
+  background: #fff;
+}
+
+.reader-recorder {
+  margin: 8px 0 12px;
+  padding: 10px;
+  border: 1px solid #b8d8c7;
+  border-radius: 8px;
+  background: #f3fbf6;
+  font-family: Arial, Helvetica, sans-serif;
+  break-inside: avoid;
+}
+
+.reader-recorder-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.reader-recorder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.reader-recorder button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 1px solid #b7c4d2;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #fff;
+  font-weight: 800;
+}
+
+.reader-recorder button.primary {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+
+.reader-recorder button.danger {
+  border-color: #f3b5af;
+  color: var(--danger);
+}
+
+.reader-recorder button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.reader-recorder-status {
+  min-width: 84px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.reader-recordings-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.reader-recording-item {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) auto auto auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.reader-recording-item input {
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #c8d2dd;
+  border-radius: 7px;
+  background: #fff;
+}
+
+@media (max-width: 850px) {
+  .reader-app {
+    grid-template-columns: 1fr;
+  }
+
+  .match-sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .reader-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .toolbar-actions {
+    justify-content: flex-start;
+  }
+
+  #reader-frame {
+    height: 78vh;
+  }
+}

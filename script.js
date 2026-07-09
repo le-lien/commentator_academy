@@ -15,6 +15,14 @@ let recordingStartTime = null;
 let timerInterval = null;
 let recordingCounters = {}; // per-moment recording counter
 
+// ------------------- STADIUM NOISE STATE -------------------
+let stadiumAudioCtx = null;
+let stadiumNoiseEnabled = true;
+let stadiumNoiseVolume = 0.18; // default volume (0-1)
+let stadiumMasterGain = null;
+let stadiumNodesCleanup = null; // function to stop all stadium nodes
+const STADIUM_STORAGE_KEY = 'soccer_commentator_stadium';
+
 // ------------------- LOCAL STORAGE -------------------
 const STORAGE_KEY = 'soccer_commentator_recordings';
 const URL_STORAGE_KEY = 'soccer_commentator_urls';
@@ -239,10 +247,15 @@ function closeMomentDetail() {
   activeMomentId = null;
   document.querySelectorAll('.moment-card').forEach(c => c.classList.remove('active'));
   const detail = document.getElementById('moment-detail');
+  // Clean up YT player
+  stopTeleprompter();
+  if (ytPlayer) { ytPlayer.destroy(); ytPlayer = null; }
+  currentTeleprompterMomentId = null;
   detail.style.display = 'none';
   detail.innerHTML = '';
   // Stop any recording
   stopRecording();
+  stopPreviewStadium();
 }
 
 // ------------------- RENDER DETAIL PANEL -------------------
@@ -277,25 +290,82 @@ function renderMomentDetail(moment) {
       <div class="url-input-group">
         <div class="input-row">
           <input type="url" class="url-input" id="moment-url-input" value="${escapeHtml(savedUrl)}"
-                 placeholder="Paste YouTube link here..." autocomplete="off"
+                 placeholder="Paste YouTube or FIFA link here..." autocomplete="off"
                  onkeydown="if(event.key==='Enter') playMomentVideo('${moment.id}')" />
           <button class="btn btn-primary" onclick="playMomentVideo('${moment.id}')">▶️ Play!</button>
         </div>
+        <div class="input-row" style="margin-top: 8px;">
+          <label class="btn btn-upload" for="clip-upload-${moment.id}">
+            📁 Upload My Clip
+            <input type="file" id="clip-upload-${moment.id}" accept="video/*" hidden
+                   onchange="uploadClip('${moment.id}', this)" />
+          </label>
+          <span class="clip-status" id="clip-status-${moment.id}"></span>
+        </div>
       </div>
       <div class="video-container" id="video-container-${moment.id}">
+        <button class="btn-overlay-toggle hidden" id="overlay-toggle-${moment.id}" onclick="toggleVideoOverlay('${moment.id}')" title="Toggle Teleprompter">📝 Teleprompter</button>
+        <div class="video-script-overlay hidden" id="video-overlay-${moment.id}">
+          ${moment.script.map((s, i) =>
+    `<p class="teleprompter-line" data-time="${s.time}" id="tl-${moment.id}-${i}">
+              <span class="timestamp-badge">${s.time}</span> <em>${escapeHtml(s.line)}</em>
+            </p>`
+  ).join('')}
+        </div>
         <div class="video-placeholder" id="placeholder-${moment.id}">
           <span class="placeholder-icon">🎬</span>
-          <p>Paste a YouTube link above and press Play!</p>
+          <p>Paste a YouTube or FIFA link above, or upload your clip!</p>
         </div>
-        <iframe id="player-${moment.id}" class="youtube-iframe hidden" frameborder="0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowfullscreen></iframe>
+        <video id="local-player-${moment.id}" class="local-video hidden" controls></video>
+        <div id="yt-player-${moment.id}" class="yt-player-div hidden"></div>
       </div>
     </div>
 
+    <!-- 3. RECORDER SECTION -->
     <div class="detail-section">
-      <h4 class="detail-section-title">📝 Moment Summary</h4>
-      <textarea id="summary-${moment.id}" class="summary-input" rows="3" placeholder="Write your own summary of this moment here..." onchange="saveSummary('${moment.id}', this.value)">${escapeHtml(summariesCache[moment.id] || '')}</textarea>
+      <h4 class="detail-section-title">🎙️ Record Your Commentary</h4>
+      <div class="recorder-panel">
+        <div class="recorder-display">
+          <div class="rec-indicator" id="rec-indicator">
+            <span class="rec-dot"></span>
+            <span class="rec-label" id="rec-label">Ready to Record</span>
+          </div>
+          <div class="rec-timer" id="rec-timer">00:00</div>
+        </div>
+        <div class="stadium-noise-controls">
+          <div class="stadium-toggle-row">
+            <label class="stadium-toggle-label" for="stadium-noise-toggle">
+              <span class="stadium-icon">🏟️</span> Stadium Atmosphere
+            </label>
+            <button class="stadium-toggle-btn ${stadiumNoiseEnabled ? 'active' : ''}" id="stadium-noise-toggle" onclick="toggleStadiumNoise()" title="Toggle stadium background noise">
+              ${stadiumNoiseEnabled ? '🔊 ON' : '🔇 OFF'}
+            </button>
+          </div>
+          <div class="stadium-volume-row" id="stadium-volume-row" style="${stadiumNoiseEnabled ? '' : 'opacity:0.4;pointer-events:none;'}">
+            <span class="volume-label-icon">🔉</span>
+            <input type="range" class="stadium-volume-slider" id="stadium-volume-slider" min="0" max="100" value="${Math.round(stadiumNoiseVolume * 100)}" oninput="setStadiumVolume(this.value)" />
+            <span class="volume-label-icon">🔊</span>
+            <span class="volume-pct" id="stadium-volume-pct">${Math.round(stadiumNoiseVolume * 100)}%</span>
+          </div>
+          <div class="stadium-preview-row">
+            <button class="btn btn-preview" id="btn-preview-stadium" onclick="previewStadiumNoise()">👂 Preview</button>
+            <span class="stadium-desc">Crowd cheers · Whistles · Drums · Vuvuzela</span>
+          </div>
+        </div>
+        <div class="recorder-buttons">
+          <button class="btn btn-record" id="btn-record" onclick="toggleRecording()">
+            <span class="btn-icon">🔴</span>
+            <span id="record-btn-text">Start Recording</span>
+          </button>
+          <button class="btn btn-stop" id="btn-stop" onclick="stopRecording()" disabled>
+            <span class="btn-icon">⏹️</span> Stop
+          </button>
+        </div>
+      </div>
+      <div class="recordings-list">
+        <h4 class="recordings-title">🎧 Your Recordings for this Moment</h4>
+        <div id="recordings-container">${recordingsHTML}</div>
+      </div>
     </div>
 
     <!-- 2. SCRIPT SECTION -->
@@ -316,30 +386,16 @@ function renderMomentDetail(moment) {
       </div>
     </div>
 
-    <!-- 3. RECORDER SECTION -->
     <div class="detail-section">
-      <h4 class="detail-section-title">🎙️ Record Your Commentary</h4>
-      <div class="recorder-panel">
-        <div class="recorder-display">
-          <div class="rec-indicator" id="rec-indicator">
-            <span class="rec-dot"></span>
-            <span class="rec-label" id="rec-label">Ready to Record</span>
-          </div>
-          <div class="rec-timer" id="rec-timer">00:00</div>
+      <button class="script-toggle" id="summary-toggle-${moment.id}" onclick="toggleDetailSummary('${moment.id}')" aria-expanded="false">
+        <span class="script-toggle-icon">📝</span>
+        <span class="script-toggle-text">Moment Summary</span>
+        <span class="toggle-arrow">▼</span>
+      </button>
+      <div class="script-content" id="summary-content-${moment.id}">
+        <div class="script-text">
+          <textarea id="summary-${moment.id}" class="summary-input" rows="3" placeholder="Write your own summary of this moment here..." onchange="saveSummary('${moment.id}', this.value)">${escapeHtml(summariesCache[moment.id] || '')}</textarea>
         </div>
-        <div class="recorder-buttons">
-          <button class="btn btn-record" id="btn-record" onclick="toggleRecording()">
-            <span class="btn-icon">🔴</span>
-            <span id="record-btn-text">Start Recording</span>
-          </button>
-          <button class="btn btn-stop" id="btn-stop" onclick="stopRecording()" disabled>
-            <span class="btn-icon">⏹️</span> Stop
-          </button>
-        </div>
-      </div>
-      <div class="recordings-list">
-        <h4 class="recordings-title">🎧 Your Recordings for this Moment</h4>
-        <div id="recordings-container">${recordingsHTML}</div>
       </div>
     </div>
   `;
@@ -350,21 +406,30 @@ function renderMomentDetail(moment) {
   if (savedUrl && !savedUrl.includes('REPLACE_ME')) {
     embedVideoInMoment(moment.id, savedUrl);
   }
+
+  // Check if a local clip was previously uploaded
+  checkExistingClip(moment.id);
 }
 
 // ------------------- VIDEO -------------------
 
-function extractVideoId(url) {
+function extractVideoInfo(url) {
   if (!url) return null;
-  const patterns = [
+  // Check FIFA
+  const fifaMatch = url.match(/fifa\.com.*?\/(?:watch|content\/.*|fifaplus\/[a-z]{2}\/watch)\/([a-zA-Z0-9-]+)/);
+  if (fifaMatch) {
+    return { type: 'fifa', id: fifaMatch[1] };
+  }
+  // Check YouTube
+  const ytPatterns = [
     /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
     /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
     /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
     /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
   ];
-  for (const p of patterns) {
+  for (const p of ytPatterns) {
     const m = url.match(p);
-    if (m) return m[1];
+    if (m) return { type: 'youtube', id: m[1] };
   }
   return null;
 }
@@ -372,22 +437,233 @@ function extractVideoId(url) {
 function playMomentVideo(momentId) {
   const input = document.getElementById('moment-url-input');
   const url = input.value.trim();
-  if (!url) { showToast('Please paste a YouTube link first! 📋'); return; }
+  if (!url) { showToast('Please paste a YouTube or FIFA link first! 📋'); return; }
   saveUrl(momentId, url);
   embedVideoInMoment(momentId, url);
 }
 
+let ytPlayer = null;
+let teleprompterInterval = null;
+let currentTeleprompterMomentId = null;
+
+function parseTimeToSeconds(timeStr) {
+  const parts = timeStr.split(':');
+  if (parts.length === 2) return parseInt(parts[0]) * 60 + parseInt(parts[1]);
+  if (parts.length === 3) return parseInt(parts[0]) * 3600 + parseInt(parts[1]) * 60 + parseInt(parts[2]);
+  return 0;
+}
+
 function embedVideoInMoment(momentId, url) {
-  const videoId = extractVideoId(url);
-  if (!videoId) { showToast("Hmm, that doesn't look like a YouTube link. Try again! 🤔"); return; }
+  const info = extractVideoInfo(url);
+  if (!info) { showToast("Hmm, that doesn't look like a valid video link. Try again! 🤔"); return; }
 
-  const iframe = document.getElementById(`player-${momentId}`);
   const placeholder = document.getElementById(`placeholder-${momentId}`);
-  if (!iframe || !placeholder) return;
+  const playerDiv = document.getElementById(`yt-player-${momentId}`);
+  const overlayBtn = document.getElementById(`overlay-toggle-${momentId}`);
 
-  iframe.src = `https://www.youtube.com/embed/${videoId}?rel=0`;
-  iframe.classList.remove('hidden');
+  if (!placeholder || !playerDiv) return;
+
   placeholder.classList.add('hidden');
+  playerDiv.classList.remove('hidden');
+
+  // Clean up previous player
+  if (ytPlayer) {
+    stopTeleprompter();
+    if (typeof ytPlayer.destroy === 'function') {
+      ytPlayer.destroy();
+    }
+    ytPlayer = null;
+  }
+  playerDiv.innerHTML = ''; // Clear any existing FIFA iframe
+
+  currentTeleprompterMomentId = momentId;
+
+  if (info.type === 'youtube') {
+    if (typeof YT !== 'undefined' && YT.Player) {
+      createYTPlayer(momentId, info.id, playerDiv, overlayBtn);
+    } else {
+      // YT API not ready yet, wait for it
+      window.onYouTubeIframeAPIReady = () => {
+        createYTPlayer(momentId, info.id, playerDiv, overlayBtn);
+      };
+    }
+  } else if (info.type === 'fifa') {
+    const iframe = document.createElement('iframe');
+    // Using simple watch URL as embed
+    iframe.src = `https://www.fifa.com/en/watch/${info.id}`;
+    iframe.width = '100%';
+    iframe.height = '100%';
+    iframe.frameBorder = '0';
+    iframe.allowFullscreen = true;
+    iframe.className = 'youtube-iframe'; // Re-use styling
+    playerDiv.appendChild(iframe);
+
+    if (overlayBtn) overlayBtn.classList.remove('hidden');
+    stopTeleprompter(); // No auto-scroll for FIFA yet
+  }
+}
+
+function createYTPlayer(momentId, videoId, playerDiv, overlayBtn) {
+  ytPlayer = new YT.Player(playerDiv.id, {
+    videoId: videoId,
+    width: '100%',
+    height: '100%',
+    playerVars: { rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        if (overlayBtn) overlayBtn.classList.remove('hidden');
+        startTeleprompter(momentId);
+      },
+      onStateChange: (event) => {
+        if (event.data === YT.PlayerState.PLAYING) {
+          startTeleprompter(momentId);
+        } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+          stopTeleprompter();
+        }
+      }
+    }
+  });
+}
+
+function startTeleprompter(momentId) {
+  stopTeleprompter();
+  teleprompterInterval = setInterval(() => {
+    if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+    const currentTime = ytPlayer.getCurrentTime();
+    updateTeleprompterHighlight(momentId, currentTime);
+  }, 250);
+}
+
+function stopTeleprompter() {
+  if (teleprompterInterval) {
+    clearInterval(teleprompterInterval);
+    teleprompterInterval = null;
+  }
+}
+
+function updateTeleprompterHighlight(momentId, currentTime) {
+  const moment = MOMENTS.find(m => m.id === momentId);
+  if (!moment) return;
+
+  let activeIndex = -1;
+  for (let i = moment.script.length - 1; i >= 0; i--) {
+    const lineTime = parseTimeToSeconds(moment.script[i].time);
+    if (currentTime >= lineTime) {
+      activeIndex = i;
+      break;
+    }
+  }
+
+  moment.script.forEach((s, i) => {
+    const el = document.getElementById(`tl-${momentId}-${i}`);
+    if (!el) return;
+    if (i === activeIndex) {
+      el.classList.add('active');
+    } else {
+      el.classList.remove('active');
+    }
+  });
+}
+
+function toggleVideoOverlay(momentId) {
+  const overlay = document.getElementById(`video-overlay-${momentId}`);
+  const btn = document.getElementById(`overlay-toggle-${momentId}`);
+  if (!overlay || !btn) return;
+
+  const isHidden = overlay.classList.contains('hidden');
+  if (isHidden) {
+    overlay.classList.remove('hidden');
+    btn.innerHTML = '📝 Hide';
+  } else {
+    overlay.classList.add('hidden');
+    btn.innerHTML = '📝 Teleprompter';
+  }
+}
+
+// ------------------- LOCAL CLIP UPLOAD -------------------
+
+let localVideoElement = null;
+
+async function uploadClip(momentId, inputEl) {
+  const file = inputEl.files[0];
+  if (!file) return;
+
+  const status = document.getElementById(`clip-status-${momentId}`);
+  if (status) status.textContent = '⏳ Uploading...';
+
+  const formData = new FormData();
+  formData.append('clip', file);
+
+  try {
+    const res = await fetch(`/api/clips/${momentId}`, { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success && data.url) {
+      if (status) status.textContent = '✅ Uploaded!';
+      playLocalClip(momentId, data.url);
+    } else {
+      if (status) status.textContent = '❌ Upload failed';
+    }
+  } catch (e) {
+    console.error('Upload error:', e);
+    if (status) status.textContent = '❌ Upload failed';
+  }
+
+  // Reset file input
+  inputEl.value = '';
+}
+
+function playLocalClip(momentId, clipUrl) {
+  const placeholder = document.getElementById(`placeholder-${momentId}`);
+  const ytDiv = document.getElementById(`yt-player-${momentId}`);
+  const localVideo = document.getElementById(`local-player-${momentId}`);
+  const overlayBtn = document.getElementById(`overlay-toggle-${momentId}`);
+
+  if (!localVideo) return;
+
+  // Hide YT player and placeholder
+  if (placeholder) placeholder.classList.add('hidden');
+  if (ytDiv) {
+    ytDiv.classList.add('hidden');
+    ytDiv.innerHTML = ''; // Clear iframe
+  }
+  if (ytPlayer) { stopTeleprompter(); ytPlayer.destroy(); ytPlayer = null; }
+
+  // Show local video
+  localVideo.src = clipUrl;
+  localVideo.classList.remove('hidden');
+  localVideoElement = localVideo;
+
+  if (overlayBtn) overlayBtn.classList.remove('hidden');
+
+  // Set up teleprompter for local video
+  currentTeleprompterMomentId = momentId;
+
+  localVideo.addEventListener('play', () => startLocalTeleprompter(momentId));
+  localVideo.addEventListener('pause', () => stopTeleprompter());
+  localVideo.addEventListener('ended', () => stopTeleprompter());
+  localVideo.addEventListener('seeked', () => {
+    if (!localVideo.paused) startLocalTeleprompter(momentId);
+  });
+}
+
+function startLocalTeleprompter(momentId) {
+  stopTeleprompter();
+  teleprompterInterval = setInterval(() => {
+    if (!localVideoElement) return;
+    const currentTime = localVideoElement.currentTime;
+    updateTeleprompterHighlight(momentId, currentTime);
+  }, 250);
+}
+
+async function checkExistingClip(momentId) {
+  try {
+    const res = await fetch(`/api/clips/${momentId}`);
+    const data = await res.json();
+    if (data.url) {
+      const status = document.getElementById(`clip-status-${momentId}`);
+      if (status) status.innerHTML = `📎 <a href="${data.url}" target="_blank" style="color: var(--color-pitch-green); font-weight:700;">Clip saved</a> — <button class="clip-play-btn" onclick="playLocalClip('${momentId}', '${data.url}')">▶️ Play Clip</button>`;
+    }
+  } catch (e) { /* no clip */ }
 }
 
 // ------------------- SCRIPT TOGGLE -------------------
@@ -406,6 +682,20 @@ function toggleDetailScript(momentId) {
   }
 }
 
+function toggleDetailSummary(momentId) {
+  const content = document.getElementById(`summary-content-${momentId}`);
+  const toggle = document.getElementById(`summary-toggle-${momentId}`);
+  if (!content || !toggle) return;
+  const isOpen = content.classList.contains('open');
+  if (isOpen) {
+    content.classList.remove('open');
+    toggle.setAttribute('aria-expanded', 'false');
+  } else {
+    content.classList.add('open');
+    toggle.setAttribute('aria-expanded', 'true');
+  }
+}
+
 // ------------------- VOICE RECORDER -------------------
 
 async function toggleRecording() {
@@ -413,9 +703,26 @@ async function toggleRecording() {
   if (mediaRecorder && mediaRecorder.state === 'recording') { stopRecording(); return; }
 
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = [];
-    mediaRecorder = new MediaRecorder(stream);
+
+    // Set up AudioContext to mix mic + stadium noise
+    stadiumAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const dest = stadiumAudioCtx.createMediaStreamDestination();
+
+    // Mic source → destination
+    const micSource = stadiumAudioCtx.createMediaStreamSource(micStream);
+    micSource.connect(dest);
+
+    // Stadium noise → destination (if enabled)
+    if (stadiumNoiseEnabled) {
+      stadiumMasterGain = stadiumAudioCtx.createGain();
+      stadiumMasterGain.gain.value = stadiumNoiseVolume;
+      stadiumNodesCleanup = createStadiumNoise(stadiumAudioCtx, stadiumMasterGain);
+      stadiumMasterGain.connect(dest);
+    }
+
+    mediaRecorder = new MediaRecorder(dest.stream);
 
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
 
@@ -424,7 +731,8 @@ async function toggleRecording() {
       const audioUrl = URL.createObjectURL(blob);
       const audioDataUrl = await blobToDataUrl(blob);
       saveRecording(audioUrl, audioDataUrl);
-      stream.getTracks().forEach(t => t.stop());
+      micStream.getTracks().forEach(t => t.stop());
+      cleanupStadiumNoise();
     };
 
     mediaRecorder.start();
@@ -443,6 +751,299 @@ function stopRecording() {
     stopTimer();
     updateRecordingUI(false);
   }
+}
+
+// ------------------- STADIUM NOISE ENGINE -------------------
+
+function loadStadiumPrefs() {
+  try {
+    const raw = localStorage.getItem(STADIUM_STORAGE_KEY);
+    if (raw) {
+      const prefs = JSON.parse(raw);
+      stadiumNoiseEnabled = prefs.enabled !== undefined ? prefs.enabled : true;
+      stadiumNoiseVolume = prefs.volume !== undefined ? prefs.volume : 0.18;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function saveStadiumPrefs() {
+  localStorage.setItem(STADIUM_STORAGE_KEY, JSON.stringify({ enabled: stadiumNoiseEnabled, volume: stadiumNoiseVolume }));
+}
+
+function toggleStadiumNoise() {
+  stadiumNoiseEnabled = !stadiumNoiseEnabled;
+  saveStadiumPrefs();
+  const btn = document.getElementById('stadium-noise-toggle');
+  const volRow = document.getElementById('stadium-volume-row');
+  if (btn) {
+    btn.textContent = stadiumNoiseEnabled ? '🔊 ON' : '🔇 OFF';
+    btn.classList.toggle('active', stadiumNoiseEnabled);
+  }
+  if (volRow) {
+    volRow.style.opacity = stadiumNoiseEnabled ? '' : '0.4';
+    volRow.style.pointerEvents = stadiumNoiseEnabled ? '' : 'none';
+  }
+}
+
+function setStadiumVolume(val) {
+  stadiumNoiseVolume = parseInt(val) / 100;
+  saveStadiumPrefs();
+  const pct = document.getElementById('stadium-volume-pct');
+  if (pct) pct.textContent = val + '%';
+  // Live-update gain if recording
+  if (stadiumMasterGain) stadiumMasterGain.gain.value = stadiumNoiseVolume;
+  // Live-update preview gain
+  if (previewGainNode) previewGainNode.gain.value = stadiumNoiseVolume;
+}
+
+let previewCtx = null;
+let previewCleanup = null;
+let previewGainNode = null;
+
+function previewStadiumNoise() {
+  // If already previewing, stop
+  if (previewCtx) {
+    stopPreviewStadium();
+    return;
+  }
+  previewCtx = new (window.AudioContext || window.webkitAudioContext)();
+  previewGainNode = previewCtx.createGain();
+  previewGainNode.gain.value = stadiumNoiseVolume;
+  previewCleanup = createStadiumNoise(previewCtx, previewGainNode);
+  previewGainNode.connect(previewCtx.destination);
+
+  const btn = document.getElementById('btn-preview-stadium');
+  if (btn) btn.textContent = '⏹️ Stop Preview';
+
+  // Auto-stop after 8 seconds
+  setTimeout(() => { if (previewCtx) stopPreviewStadium(); }, 8000);
+}
+
+function stopPreviewStadium() {
+  if (previewCleanup) { previewCleanup(); previewCleanup = null; }
+  if (previewCtx) { previewCtx.close().catch(() => { }); previewCtx = null; }
+  previewGainNode = null;
+  const btn = document.getElementById('btn-preview-stadium');
+  if (btn) btn.textContent = '👂 Preview';
+}
+
+function cleanupStadiumNoise() {
+  if (stadiumNodesCleanup) { stadiumNodesCleanup(); stadiumNodesCleanup = null; }
+  if (stadiumAudioCtx) { stadiumAudioCtx.close().catch(() => { }); stadiumAudioCtx = null; }
+  stadiumMasterGain = null;
+}
+
+/**
+ * Creates the full stadium ambience graph:
+ *  - Crowd rumble (filtered noise)
+ *  - Random whistles
+ *  - Drum beats
+ *  - Vuvuzela drones
+ *  - Crowd cheer bursts
+ * All connect to `outputNode`. Returns a cleanup function.
+ */
+function createStadiumNoise(ctx, outputNode) {
+  const allNodes = [];
+  const allTimers = [];
+
+  // --- 1. CROWD RUMBLE (filtered noise) ---
+  const bufferSize = 2 * ctx.sampleRate; // 2 seconds of noise
+  const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  // Brown noise (integrated white noise) for deep rumble
+  let last = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    last = (last + 0.02 * white) / 1.02;
+    noiseData[i] = last * 3.5;
+  }
+
+  const crowdSource = ctx.createBufferSource();
+  crowdSource.buffer = noiseBuffer;
+  crowdSource.loop = true;
+
+  const crowdFilter = ctx.createBiquadFilter();
+  crowdFilter.type = 'bandpass';
+  crowdFilter.frequency.value = 400;
+  crowdFilter.Q.value = 0.5;
+
+  const crowdGain = ctx.createGain();
+  crowdGain.gain.value = 0.6;
+
+  crowdSource.connect(crowdFilter);
+  crowdFilter.connect(crowdGain);
+  crowdGain.connect(outputNode);
+  crowdSource.start();
+  allNodes.push(crowdSource);
+
+  // --- 2. HIGH CROWD MURMUR (higher frequency chatter) ---
+  const murmurBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const murmurData = murmurBuffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    murmurData[i] = (Math.random() * 2 - 1) * 0.3;
+  }
+  const murmurSource = ctx.createBufferSource();
+  murmurSource.buffer = murmurBuffer;
+  murmurSource.loop = true;
+  const murmurFilter = ctx.createBiquadFilter();
+  murmurFilter.type = 'bandpass';
+  murmurFilter.frequency.value = 1800;
+  murmurFilter.Q.value = 0.8;
+  const murmurGain = ctx.createGain();
+  murmurGain.gain.value = 0.25; // Increased from 0.15
+  murmurSource.connect(murmurFilter);
+  murmurFilter.connect(murmurGain);
+  murmurGain.connect(outputNode);
+  murmurSource.start();
+  allNodes.push(murmurSource);
+
+  // --- 3. CROWD SWELL (slow volume modulation) ---
+  const swellLfo = ctx.createOscillator();
+  swellLfo.frequency.value = 0.15; // slow swell
+  const swellGain = ctx.createGain();
+  swellGain.gain.value = 0.15;
+  swellLfo.connect(swellGain);
+  swellGain.connect(crowdGain.gain);
+  swellLfo.start();
+  allNodes.push(swellLfo);
+
+  // --- 4. RANDOM WHISTLES ---
+  function playWhistle() {
+    try {
+      // Play a short burst (1 to 3 pips)
+      const pips = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < pips; i++) {
+        setTimeout(() => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 2800 + Math.random() * 1400; // random pitch
+          g.gain.setValueAtTime(0, ctx.currentTime);
+          g.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.05); // Increased from 0.12
+          g.gain.setValueAtTime(0.25, ctx.currentTime + 0.15 + Math.random() * 0.1);
+          g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.3 + Math.random() * 0.2);
+          osc.connect(g);
+          g.connect(outputNode);
+          osc.start(ctx.currentTime);
+          osc.stop(ctx.currentTime + 0.6);
+        }, i * (300 + Math.random() * 200));
+      }
+    } catch (e) { /* ctx closed */ }
+  }
+  function scheduleWhistle() {
+    const delay = 1500 + Math.random() * 4500; // every 1.5-6 seconds (down from 4-16s)
+    const t = setTimeout(() => { playWhistle(); scheduleWhistle(); }, delay);
+    allTimers.push(t);
+  }
+  scheduleWhistle();
+
+  // --- 5. DRUM BEATS ---
+  function playDrum() {
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(50, ctx.currentTime + 0.15);
+      g.gain.setValueAtTime(0.25, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.connect(g);
+      g.connect(outputNode);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.35);
+    } catch (e) { /* ctx closed */ }
+  }
+  function scheduleDrums() {
+    // Play a short drum pattern (2-4 beats)
+    const beats = 2 + Math.floor(Math.random() * 3);
+    const tempo = 180 + Math.random() * 100; // ms between beats
+    for (let i = 0; i < beats; i++) {
+      const t = setTimeout(() => playDrum(), i * tempo);
+      allTimers.push(t);
+    }
+    // Schedule next drum pattern
+    const nextDelay = 3000 + Math.random() * 8000;
+    const t2 = setTimeout(scheduleDrums, beats * tempo + nextDelay);
+    allTimers.push(t2);
+  }
+  const drumStart = setTimeout(scheduleDrums, 1000 + Math.random() * 3000);
+  allTimers.push(drumStart);
+
+  // --- 6. VUVUZELA DRONE ---
+  function playVuvuzela() {
+    try {
+      const fundamental = 230 + Math.random() * 20; // Bb around 233 Hz
+      const duration = 1.5 + Math.random() * 3;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, ctx.currentTime);
+      g.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 0.3);
+      g.gain.setValueAtTime(0.06, ctx.currentTime + duration - 0.5);
+      g.gain.linearRampToValueAtTime(0, ctx.currentTime + duration);
+
+      // Fundamental + harmonics for buzzy vuvuzela tone
+      [1, 2, 3, 4].forEach((h, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.value = fundamental * h;
+        const hGain = ctx.createGain();
+        hGain.gain.value = 0.5 / (idx + 1);
+        osc.connect(hGain);
+        hGain.connect(g);
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + duration + 0.1);
+      });
+      g.connect(outputNode);
+    } catch (e) { /* ctx closed */ }
+  }
+  function scheduleVuvuzela() {
+    const delay = 6000 + Math.random() * 15000;
+    const t = setTimeout(() => { playVuvuzela(); scheduleVuvuzela(); }, delay);
+    allTimers.push(t);
+  }
+  const vuvStart = setTimeout(scheduleVuvuzela, 2000 + Math.random() * 5000);
+  allTimers.push(vuvStart);
+
+  // --- 7. CROWD CHEER BURSTS ---
+  function playCheerBurst() {
+    try {
+      const burstLen = 1 + Math.random() * 2;
+      const cheerBuffer = ctx.createBuffer(1, burstLen * ctx.sampleRate, ctx.sampleRate);
+      const cheerData = cheerBuffer.getChannelData(0);
+      let v = 0;
+      for (let i = 0; i < cheerData.length; i++) {
+        v = (v + 0.04 * (Math.random() * 2 - 1)) / 1.04;
+        cheerData[i] = v * 4;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = cheerBuffer;
+      const cheerFilter = ctx.createBiquadFilter();
+      cheerFilter.type = 'bandpass';
+      cheerFilter.frequency.value = 800 + Math.random() * 600;
+      cheerFilter.Q.value = 0.6;
+      const cheerGain = ctx.createGain();
+      cheerGain.gain.setValueAtTime(0, ctx.currentTime);
+      cheerGain.gain.linearRampToValueAtTime(0.75, ctx.currentTime + 0.2); // Increased from 0.35
+      cheerGain.gain.setValueAtTime(0.75, ctx.currentTime + burstLen * 0.6);
+      cheerGain.gain.linearRampToValueAtTime(0, ctx.currentTime + burstLen);
+      src.connect(cheerFilter);
+      cheerFilter.connect(cheerGain);
+      cheerGain.connect(outputNode);
+      src.start(ctx.currentTime);
+    } catch (e) { /* ctx closed */ }
+  }
+  function scheduleCheer() {
+    const delay = 2000 + Math.random() * 6000; // every 2-8 seconds (down from 5-20s)
+    const t = setTimeout(() => { playCheerBurst(); scheduleCheer(); }, delay);
+    allTimers.push(t);
+  }
+  const cheerStart = setTimeout(scheduleCheer, 3000 + Math.random() * 4000);
+  allTimers.push(cheerStart);
+
+  // --- CLEANUP ---
+  return function cleanup() {
+    allTimers.forEach(t => clearTimeout(t));
+    allNodes.forEach(n => { try { n.stop(); } catch (e) { } });
+  };
 }
 
 function updateRecordingUI(isRecording) {
@@ -772,4 +1373,5 @@ function escapeHtml(text) {
 }
 
 // ------------------- GO! -------------------
+loadStadiumPrefs();
 init();

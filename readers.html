@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Football Reader Studio</title>
+  <link rel="stylesheet" href="readers.css">
+</head>
+<body>
+  <div class="reader-app">
+    <aside class="match-sidebar">
+      <div class="sidebar-heading">
+        <div class="eyebrow">Readers</div>
+        <h1>Football Matches</h1>
+      </div>
+      <div class="match-list" id="match-list"></div>
+    </aside>
+
+    <main class="reader-main">
+      <header class="reader-toolbar">
+        <div>
+          <div class="eyebrow">Current Match</div>
+          <h2 id="current-title">Loading matches...</h2>
+        </div>
+        <div class="toolbar-actions">
+          <a class="open-print-link" id="open-print-link" href="#" target="_blank" rel="noreferrer">Open PDF document</a>
+        </div>
+      </header>
+
+      <div class="reader-workspace">
+        <section class="reader-frame-wrap">
+          <iframe id="reader-frame" title="Printable reader"></iframe>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="readers.js"></script>
+</body>
+</html>
