@@ -6,12 +6,13 @@ const multer = require('multer');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
-const WEBSITES_DIR = path.join(__dirname, 'websites');
+const WEBSITES_DIR = path.join(__dirname, '..');
 const COMMENTATOR_SITE_DIR = path.join(WEBSITES_DIR, '2026-02-commentator-academy');
-const READER_SITE_DIR = path.join(WEBSITES_DIR, '2026-07-football-readers');
+const READER_SITE_DIR = __dirname;
 const DATA_DIR = path.join(__dirname, 'data');
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 const COMMENTARY_DIR = path.join(READER_SITE_DIR, 'commentary');
+const FLAGS_DIR = path.join(READER_SITE_DIR, 'flags');
 const READER_UPLOADS_DIR = path.join(UPLOADS_DIR, 'reader-recordings');
 
 app.use(cors());
@@ -20,7 +21,16 @@ app.use(express.static(COMMENTATOR_SITE_DIR));
 app.use(express.static(READER_SITE_DIR));
 app.use('/websites', express.static(WEBSITES_DIR));
 app.use('/commentary', express.static(COMMENTARY_DIR));
+app.use('/flags', express.static(FLAGS_DIR));
 app.use('/uploads', express.static(UPLOADS_DIR));
+
+app.get('/index.html', (req, res) => {
+    res.sendFile(path.join(COMMENTATOR_SITE_DIR, 'index.html'));
+});
+
+app.get('/readers.html', (req, res) => {
+    res.sendFile(path.join(READER_SITE_DIR, 'readers.html'));
+});
 
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR);

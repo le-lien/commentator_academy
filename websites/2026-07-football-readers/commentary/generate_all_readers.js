@@ -2,6 +2,26 @@ const fs = require("fs");
 const path = require("path");
 
 const outDir = __dirname;
+const flagsDir = path.join(outDir, "..", "flags");
+const flagFiles = {
+  Argentina: "Argentina.png",
+  Belgium: "Belgium.png",
+  Brazil: "Brazil.png",
+  "Cabo Verde": "CaboVerde.png",
+  Canada: "Canada.png",
+  Colombia: "Colombia.png",
+  Egypt: "Egypt.png",
+  England: "England.png",
+  France: "France.png",
+  Mexico: "Mexico.png",
+  Morocco: "Morocco.png",
+  Norway: "Norway.png",
+  Paraguay: "Paraguay.png",
+  Portugal: "Portugal.png",
+  Spain: "Spain.png",
+  Switzerland: "Switzerland.png",
+  USA: "USA.png",
+};
 
 const flagColors = {
   Argentina: ["#74acdf", "#fff", "#74acdf"],
@@ -24,6 +44,10 @@ const flagColors = {
 };
 
 function flag(team) {
+  const imageFile = flagFiles[team];
+  if (imageFile && fs.existsSync(path.join(flagsDir, imageFile))) {
+    return `<img class="flag" src="../flags/${imageFile}" alt="${team} flag">`;
+  }
   if (team === "Brazil") {
     return `<svg class="flag" viewBox="0 0 30 20" aria-label="Brazil flag"><rect width="30" height="20" fill="#229e45"></rect><path d="M15 3 L27 10 L15 17 L3 10 Z" fill="#f7d116"></path><circle cx="15" cy="10" r="4.2" fill="#1f4aa8" stroke="#222" stroke-width=".3"></circle></svg>`;
   }
@@ -217,6 +241,90 @@ const matches = [
       "Paraguay push everyone forward for the late corner. The ball drops in the area, but France clear it away and hold on!"
     ],
     speakTask: "Build tension before the penalty or the late corner. Use: VAR, penalty, corner, clear, hold on."
+  },
+  {
+    id: "WC2026_France_Morocco",
+    teams: ["France", "Morocco"],
+    score: "France 2 - 0 Morocco",
+    title: "France Find Two Second-Half Goals",
+    facts: [["Final score", "France 2, Morocco 0"], ["Winner", "France"], ["First goal", "Kylian Mbappe, 60'"], ["Second goal", "Ousmane Dembele, 66'"], ["Big save", "Yassine Bounou saved Mbappe's penalty"]],
+    story: [
+      "France and Morocco played a careful first half. France attacked early, and Dayot Upamecano had a header saved by Yassine Bounou.",
+      "Kylian Mbappe also looked dangerous. In the 25th minute, he won a penalty after a foul by Noussair Mazraoui.",
+      "Mbappe took the penalty, but Bounou dived to his right and saved it. Morocco stayed level, and the first half ended 0-0.",
+      "France kept pushing after half-time. Desire Doue and Michael Olise tested the Morocco defence, while Achraf Hakimi and Azzedine Ounahi tried to answer for Morocco.",
+      "In the 60th minute, France finally scored. Doue passed to Mbappe on the left side of the box. Mbappe shot into the top right corner.",
+      "Six minutes later, France scored again. Mbappe helped Ousmane Dembele, and Dembele struck from outside the box into the bottom right corner.",
+      "Morocco did not stop working. Bounou made more saves, Ounahi had a shot saved by Mike Maignan, and Hakimi sent in dangerous crosses. France stayed calm and won 2-0."
+    ],
+    names: [["Kylian Mbappe", "KEE-lee-an em-BAH-pay"], ["Ousmane Dembele", "oos-MAHN dem-BEH-lay"], ["Yassine Bounou", "yah-SEEN boo-NOO"], ["Desire Doue", "deh-zee-RAY doo-AY"], ["Michael Olise", "MY-kel oh-LEE-say"], ["Dayot Upamecano", "dah-YOH oo-pah-meh-KAH-noh"], ["Achraf Hakimi", "ASH-raf hah-KEE-mee"], ["Azzedine Ounahi", "ah-zeh-DEEN oo-NAH-hee"], ["Noussair Mazraoui", "noo-SAIR maz-ROW-ee"], ["Mike Maignan", "mike my-NYAHN"], ["Jean-Philippe Mateta", "zhahn-fee-LEEP mah-TEH-tah"], ["Sofyan Amrabat", "SOF-yahn AM-rah-baht"], ["Issa Diop", "EE-sah dee-OP"]],
+    moments: ["28': Bounou saves Mbappe's penalty.", "60': Mbappe scores into the top right corner.", "66': Dembele scores from outside the box."],
+    qs: [["Who won the match?", ["France", "Morocco", "It was a draw"], "a"], ["Who saved Mbappe's penalty?", ["Yassine Bounou", "Mike Maignan", "Achraf Hakimi"], "a"], ["France's second goal was scored by:", ["Ousmane Dembele", "Azzedine Ounahi", "Noussair Mazraoui"], "a"], ["The final score was:", ["France 2, Morocco 0", "France 0, Morocco 2", "France 1, Morocco 1"], "a"]],
+    tf: [["The first half ended 0-0.", true], ["Bounou saved a penalty from Mbappe.", true], ["Morocco scored first.", false], ["Dembele scored from outside the box.", true], ["Issa Diop was shown a yellow card.", true]],
+    wordBank: [["penalty", "a special shot after a foul in the penalty area"], ["save", "when the goalkeeper stops a shot"], ["top corner", "the high corner of the goal"], ["fast break", "a quick attack after winning the ball"], ["yellow card", "a warning from the referee"], ["cross", "a pass from the side into the box"]],
+    practice: ["penalty", "save", "top corner", "yellow card", "goal"],
+    speak: [
+      "Mbappe steps up for the penalty. He shoots low to the right, but Yassine Bounou reads it and makes a brilliant save for Morocco!",
+      "Desire Doue slips the ball to Mbappe on the left. Mbappe opens his body, shoots high, and France have the breakthrough!",
+      "Mbappe finds Dembele outside the box. Dembele strikes it first time, low and hard, and the ball skids into the bottom corner!"
+    ],
+    speakTask: "Call one save and one goal with real match energy. Use: penalty, save, breakthrough, outside the box, bottom corner."
+  },
+  {
+    id: "WC2026_France_Spain",
+    teams: ["France", "Spain"],
+    score: "France 0 - 2 Spain",
+    title: "Spain Stay Sharp Against France",
+    facts: [["Final score", "France 0, Spain 2"], ["Winner", "Spain"], ["First goal", "Mikel Oyarzabal penalty, 22'"], ["Second goal", "Pedro Porro, 58'"], ["Yellow cards", "Adrien Rabiot, Marc Cucurella, Kylian Mbappe"]],
+    story: [
+      "France and Spain began a fast, tense match. Both teams wanted the ball, and both teams looked for space near the penalty area.",
+      "Spain had the first big moment in the 20th minute. Lamine Yamal was fouled by Lucas Digne, and Spain were given a penalty.",
+      "Mikel Oyarzabal took the penalty in the 22nd minute. He shot with his left foot into the top right corner, and Spain led 1-0.",
+      "France tried to answer. Ousmane Dembele, Michael Olise, and Bradley Barcola attacked, but Spain defended calmly.",
+      "In the second half, Spain scored again. Dani Olmo passed to Pedro Porro in the centre of the box, and Porro shot into the bottom right corner.",
+      "France pushed hard after the second goal. Desire Doue and Kylian Mbappe had chances, but Unai Simon made important saves.",
+      "Near the end, Mbappe was shown a yellow card after a foul. Spain stayed organised and won 2-0."
+    ],
+    names: [["Mikel Oyarzabal", "MEE-kel oy-ar-ZAH-bal"], ["Pedro Porro", "PEH-droh POR-roh"], ["Lamine Yamal", "lah-MEEN yah-MAHL"], ["Dani Olmo", "DAH-nee OL-moh"], ["Unai Simon", "OO-nye see-MON"], ["Kylian Mbappe", "KEE-lee-an em-BAH-pay"], ["Ousmane Dembele", "oos-MAHN dem-BEH-lay"], ["Desire Doue", "deh-zee-RAY doo-AY"], ["Michael Olise", "MY-kel oh-LEE-say"], ["Bradley Barcola", "BRAD-lee bar-KOH-lah"], ["Marc Cucurella", "mark koo-koo-REH-yah"], ["Adrien Rabiot", "AH-dree-en rah-BEE-oh"], ["Lucas Digne", "LOO-kas DEEN-yuh"]],
+    moments: ["22': Oyarzabal scores Spain's penalty.", "58': Porro makes it 2-0.", "90+5': Unai Simon saves Dembele's shot."],
+    qs: [["Who won the match?", ["Spain", "France", "It was a draw"], "a"], ["Who scored Spain's penalty?", ["Mikel Oyarzabal", "Kylian Mbappe", "Michael Olise"], "a"], ["Who scored Spain's second goal?", ["Pedro Porro", "Unai Simon", "Adrien Rabiot"], "a"], ["The final score was:", ["France 0, Spain 2", "France 2, Spain 0", "France 1, Spain 1"], "a"]],
+    tf: [["Spain scored from a penalty.", true], ["Pedro Porro scored in the second half.", true], ["France scored two late goals.", false], ["Unai Simon made saves near the end.", true], ["Mbappe was shown a yellow card.", true]],
+    wordBank: [["penalty", "a special shot after a foul in the penalty area"], ["yellow card", "a warning from the referee"], ["save", "when the goalkeeper stops a shot"], ["bottom corner", "the low corner of the goal"], ["organised", "in good shape and ready to defend"], ["added time", "extra minutes at the end of a half"]],
+    practice: ["penalty", "save", "yellow card", "bottom corner", "goal"],
+    speak: [
+      "Lamine Yamal goes down in the box, and the referee points to the spot! Mikel Oyarzabal steps up, shoots left-footed, and Spain lead!",
+      "Dani Olmo finds Pedro Porro in the middle. Porro takes his chance, drives it into the bottom corner, and Spain have a second!",
+      "Dembele shoots late for France, but Unai Simon is ready. He holds the ball and keeps Spain's clean sheet alive!"
+    ],
+    speakTask: "Call Spain's second goal like a live broadcast. Use: space, pass, bottom corner, second goal, calm finish."
+  },
+  {
+    id: "WC2026_Argentina_England",
+    teams: ["England", "Argentina"],
+    score: "England 1 - 2 Argentina",
+    title: "Argentina Turn It Around Late",
+    facts: [["Final score", "England 1, Argentina 2"], ["Winner", "Argentina"], ["England goal", "Anthony Gordon, 55'"], ["Argentina goals", "Enzo Fernandez 85', Lautaro Martinez 90+2'"], ["Key assist", "Lionel Messi crossed for the winner"]],
+    story: [
+      "England and Argentina played a close first half. Both teams won free kicks, and both teams tried to create chances, but the score stayed 0-0.",
+      "England had chances from set pieces. John Stones headed just wide, and Jude Bellingham helped England win free kicks in dangerous places.",
+      "Early in the second half, England scored. Morgan Rogers crossed the ball, and Anthony Gordon finished from very close range.",
+      "Argentina did not give up. Lionel Messi, Julian Alvarez, Alexis Mac Allister, and Enzo Fernandez all looked for a way back.",
+      "In the 76th minute, Mac Allister hit the post with a header. Argentina were getting closer.",
+      "In the 85th minute, Argentina equalised. Enzo Fernandez shot from outside the box into the bottom left corner after a corner.",
+      "Then came the biggest moment. In added time, Messi crossed the ball, and Lautaro Martinez headed it into the top left corner. Argentina won 2-1."
+    ],
+    names: [["Lionel Messi", "LY-oh-nel MESS-ee"], ["Lautaro Martinez", "low-TAH-ro mar-TEE-nez"], ["Enzo Fernandez", "EN-zoh fer-NAN-dez"], ["Alexis Mac Allister", "ah-LEK-sis mak AL-is-ter"], ["Julian Alvarez", "HOO-lee-an AL-vah-rez"], ["Emiliano Martinez", "eh-mee-LYAH-no mar-TEE-nez"], ["Anthony Gordon", "AN-thuh-nee GOR-don"], ["Morgan Rogers", "MOR-gan RODJ-erz"], ["Jude Bellingham", "jood BELL-ing-ham"], ["Jordan Pickford", "JOR-dan PIK-ford"], ["Declan Rice", "DEK-lan RYS"], ["Rodrigo De Paul", "roh-DREE-go deh POWL"], ["Cristian Romero", "KRIS-tee-an roh-MEH-ro"]],
+    moments: ["55': Gordon gives England the lead.", "85': Enzo Fernandez equalises.", "90+2': Lautaro Martinez heads in the winner."],
+    qs: [["Who won the match?", ["Argentina", "England", "It was a draw"], "a"], ["Who scored England's goal?", ["Anthony Gordon", "Lionel Messi", "Enzo Fernandez"], "a"], ["Who crossed for Argentina's winning goal?", ["Lionel Messi", "Jordan Pickford", "Declan Rice"], "a"], ["The final score was:", ["England 1, Argentina 2", "England 2, Argentina 1", "England 0, Argentina 0"], "a"]],
+    tf: [["The first half ended 0-0.", true], ["Anthony Gordon scored for England.", true], ["Argentina scored twice after the 84th minute.", true], ["Lautaro Martinez scored with a header.", true], ["England won the match.", false]],
+    wordBank: [["equalise", "to score and make the score level"], ["header", "when a player hits the ball with their head"], ["cross", "a pass from the side into the box"], ["added time", "extra minutes at the end of a half"], ["set piece", "a planned play after a free kick or corner"], ["winner", "the goal that wins the match"]],
+    practice: ["equalise", "header", "cross", "added time", "winner"],
+    speak: [
+      "Morgan Rogers sends the cross into the box. Anthony Gordon arrives at the perfect time, taps it in, and England lead!",
+      "Argentina keep pushing from the corner. The ball falls to Enzo Fernandez outside the box, he shoots low, and Argentina are level!",
+      "Messi looks up in added time and curls in a cross. Lautaro Martinez rises, heads it toward the top corner, and Argentina have won it late!"
+    ],
+    speakTask: "Build excitement for the late winner. Use: added time, cross, header, top corner, comeback."
   },
   {
     id: "WC2026_Spain_Portugal",
@@ -603,10 +711,18 @@ function simplePdf(m) {
   return Buffer.from(pdf, "utf8");
 }
 
-for (const m of matches) {
+const targetIds = process.argv.slice(2);
+const matchesToGenerate = targetIds.length ? matches.filter(m => targetIds.includes(m.id)) : matches;
+const missingIds = targetIds.filter(id => !matches.some(m => m.id === id));
+
+if (missingIds.length) {
+  throw new Error(`Unknown match id: ${missingIds.join(", ")}`);
+}
+
+for (const m of matchesToGenerate) {
   fs.writeFileSync(path.join(outDir, `${m.id}_printable_reader.html`), printable(m));
   fs.writeFileSync(path.join(outDir, `${m.id}_4page_portrait.html`), fourPage(m));
   fs.writeFileSync(path.join(outDir, `${m.id}_4page_portrait.pdf`), simplePdf(m));
 }
 
-console.log(`Generated ${matches.length * 2} HTML files and ${matches.length} PDF files.`);
+console.log(`Generated ${matchesToGenerate.length * 2} HTML files and ${matchesToGenerate.length} PDF files.`);
